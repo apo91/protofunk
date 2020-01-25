@@ -90,10 +90,25 @@ function sequencer({ bpm, isLooped, isRunningByDefault }, phraseBuilder) {
     }
     tick = () => {
       if (!this.isRunning) return;
+      this.processActions();
       this.time += this.deltaTime;
-      // switch
     }
   };
+  class Phrase extends Array {
+    constructor(...args) {
+      super(...args);
+    }
+    cycleToBars = () => {
+      return this;
+    }
+    mapGates = (f) => {
+      let gateIterationIndex = 0;
+      return this.map(action => action.type === TYPES.GATE
+        ? ({ ...action, data: { ...action.data, index: f(action.data.index, gateIterationIndex++) } })
+        : action
+      );
+    }
+  }
   function evalDuration(syntax) {
     if (syntax.indexOf('/') !== -1) {
       const [q, d] = syntax.split('/').map(s => Number(s.trim()));
@@ -149,14 +164,63 @@ function sequencer({ bpm, isLooped, isRunningByDefault }, phraseBuilder) {
       return syntax;
     }
   }
-  // Sequencer.prototype.tick
+  function phrase(...args) {
+    return new Phrase(...args.map(reify));
+  }
+  function concat(...args) {
+    return new Phrase(...[].concat(...args));
+  }
+  function interleave(...phrasesArgs) {
+    const result = new Phrase();
+    let phrases = phrasesArgs.map(p => [...p]);
+    while (true) {
+      for (const phrase of phrases) {
+        while (phrase.length > 0 && phrase[0].type !== TYPES.DELAY) {
+          result.push(phrase.shift());
+        }
+      }
+      phrases = phrases.filter(p => p.length > 0);
+      if (phrases.length === 0)
+        return result;
+      // console.log(phrases[0]);
+      let minDelayDuration = phrases[0][0].data.duration;
+      for (const phrase of phrases) {
+        if (phrase[0].data.duration < minDelayDuration) {
+          minDelayDuration = phrase[0].data.duration;
+        }
+      }
+      result.push({
+        type: TYPES.DELAY,
+        data: {
+          duration: minDelayDuration,
+        }
+      });
+      for (const phrase of phrases) {
+        if (Math.abs(phrase[0].data.duration - minDelayDuration) < Number.EPSILON) {
+          phrase.shift();
+        } else {
+          phrase[0] = {
+            type: TYPES.DELAY,
+            data: {
+              duration: phrase[0].data.duration - minDelayDuration,
+            }
+          };
+        }
+      }
+    }
+  }
+  function irand() { }
+  return new Sequencer(phraseBuilder({
+    phrase, concat, interleave, g, irand, $
+  }));
 }
 
-sequencer(120, ({ phrase, concat, interleave, g, irand, $ }) => {
+const seq = sequencer(120, ({ phrase, concat, interleave, g, irand, $ }) => {
   const fourToFloor = phrase(g, '1/4', g, '1/4', g, '1/4', g, '1/4');
   const fourToFloorAlt = phrase(g, '1/4').cycleToBars(1);
   const fourToFloorWithRandomGates = fourToFloorAlt.mapGates(_ => g(irand(1, 3)));
   const tresillo = phrase(g, '3/8', g, '3/8', g, '2/8');
+  console.log([...interleave(fourToFloor, tresillo)]);
   return concat(
     fourToFloor.cycleToBars(2),
     $,
@@ -167,6 +231,8 @@ sequencer(120, ({ phrase, concat, interleave, g, irand, $ }) => {
     )
   );
 });
+
+// console.log(JSON.stringify([...seq.phrase], null, 2));
 
 // x x x x x x x x
 // o x x x x o x x
