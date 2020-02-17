@@ -2,7 +2,7 @@ config.bufferSize = 1;
 
 function switchClickDetector(index) {
   let prevSwitchState = 0;
-  return (block) => {
+  return block => {
     let result = false;
     if (block.switches[index] === 1 && prevSwitchState !== 1) {
       result = true;
@@ -18,6 +18,7 @@ let toggle = false;
 
 function process(block) {
   if (isSwitchClicked(block)) {
+    // display(config.frameDivider);
     toggle = !toggle;
   }
   if (toggle) {
