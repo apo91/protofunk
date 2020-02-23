@@ -13,7 +13,7 @@ const seq = sequencer(
   }
 );
 
-const initializeSequencer = once(block => seq.init(block));
+const initialize = once(block => seq.init(block));
 const isSwitch0Clicked = switchClickDetector(0);
 
 function process(block) {

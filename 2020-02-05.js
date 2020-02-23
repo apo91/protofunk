@@ -1,4 +1,4 @@
-// prettier - ignore;
+// prettier - ignore
 
 const seq = sequencer(
   {
